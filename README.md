@@ -1,4 +1,29 @@
-# Still for Android 8+
+# Still Launcher
+
+A minimalist Android home screen with text shortcuts, app timers and a daily note.
+
+## [⬇ Download Still.apk for Android](https://raw.githubusercontent.com/alkeribru22/still-launcher/main/downloads/Still.apk)
+
+**Android 8.0+ · 9.3 MiB · Version 1.1 · Debug build for testing**
+
+### Install on your phone
+
+1. Open this page in your Android browser and tap **Download Still.apk for Android** above.
+2. Tap the download notification or open **Files → Downloads → Still.apk**.
+3. If Android asks for permission, tap **Settings**, enable **Allow from this source** for the browser or file manager you used, then go back.
+4. Tap **Install**. If you enabled that permission, turn it off again after installation.
+5. Open **Settings → Apps → Default apps → Home app**, select **Still**, then press Home. To switch back, select your previous launcher in the same menu.
+
+If the download doesn’t start, [open the APK on GitHub](downloads/Still.apk) and tap **Download raw file**.
+
+<details>
+<summary>Verify the APK (SHA-256)</summary>
+
+`0fb096296248557326f2e010a3a074578ac3c56b84705be621786f886b6de83a`
+
+</details>
+
+## About the project
 
 Still is a modified version of [Focus](https://github.com/MasterPushers/focus-launcher), copyright (C) 2026 Chaitany Patel and contributors. Distributed under GPL-3.0-or-later. See LICENSE and UPSTREAM.md. The upstream downloads and support links refer to Focus.
 

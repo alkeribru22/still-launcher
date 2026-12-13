@@ -163,7 +163,7 @@ private fun MainPage(settings: Settings, appCount: Int, status: SetupStatus, onB
             onClick = { go(Routes.SETUP) },
         )
         Section("Launcher")
-        SettingRow("Home screen", subtitle = "Clock, sections, fast apps, corner shortcuts", onClick = { go(Routes.HOME) })
+        SettingRow("Customize", subtitle = "Shortcuts, gestures, status bar, clock and updates", onClick = { go(Routes.HOME) })
         SettingRow("App drawer", subtitle = "Keyboard, search, recently installed, hidden apps", value = "$appCount apps", onClick = { go(Routes.DRAWER) })
         SettingRow("Gestures", subtitle = "Swipes, double tap, keyboard in the drawer", onClick = { go(Routes.GESTURES) })
         SettingRow("Appearance", subtitle = "Black, white or as the phone, typeface, text size", onClick = { go(Routes.APPEARANCE) })
@@ -249,7 +249,7 @@ private fun AboutPage(onBack: () -> Unit, go: (String) -> Unit) {
             Label("Tips")
             VSpace(8.dp)
             for (tip in listOf(
-                "Swipe left on the home screen for all apps.",
+                "Open All apps by swiping left or using the All apps shortcut.",
                 "Long-press any app for its menu: timer, rename, hide, fast apps.",
                 "Long-press empty space on the home screen to open these settings.",
                 "Long-press a corner shortcut for its menu; “Change shortcut” is at the top.",

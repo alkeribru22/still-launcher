@@ -4,9 +4,15 @@ A minimalist Android home screen with text shortcuts, app timers and a daily not
 
 ## [⬇ Download Still.apk for Android](https://raw.githubusercontent.com/alkeribru22/still-launcher/main/downloads/Still.apk)
 
-**Android 8.0+ · 9.3 MiB · Version 1.1 · Debug build for testing**
+**Android 8.0+ · 9.3 MiB · Version 1.2 · Debug build for testing**
+
+[Explore Still and its features](docs/README.md) · [Interactive landing page source](docs/index.html)
+
+**New in 1.2** — Hold empty space on Home and tap **Customize**. Choose three bottom shortcuts, swap sides, hide swipe hints or the status bar, swipe favorites off Home and check for updates. Android backup is disabled in the app manifest.
 
 ### Install on your phone
+
+Already using the 1.1 APK from this repository? Open the new APK and select **Update** to keep your settings.
 
 1. Open this page in your Android browser and tap **Download Still.apk for Android** above.
 2. Tap the download notification or open **Files → Downloads → Still.apk**.
@@ -19,7 +25,7 @@ If the download doesn’t start, [open the APK on GitHub](downloads/Still.apk) a
 <details>
 <summary>Verify the APK (SHA-256)</summary>
 
-`0fb096296248557326f2e010a3a074578ac3c56b84705be621786f886b6de83a`
+`3d84d3a29e9ca7531b43f0af8157ffeec3d62b134290105feea1c2c66b745ef1`
 
 </details>
 

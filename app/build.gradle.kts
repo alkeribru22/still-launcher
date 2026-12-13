@@ -11,7 +11,7 @@ plugins {
 // the number of commits, so a build from a newer commit always installs over every older one and
 // nobody has to remember to bump a number before publishing. Outside a git checkout (a source
 // archive) the build number is unknown and the version falls back to the base alone.
-val baseVersion = "1.1"
+val baseVersion = "1.2"
 val buildNumber: Int = try {
     providers.exec {
         commandLine("git", "rev-list", "--count", "HEAD")
@@ -30,7 +30,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // 1.1 was published with versionCode 2; commit counts passed that long ago.
-        versionCode = maxOf(buildNumber, 2)
+        versionCode = maxOf(buildNumber, 3)
         versionName = if (buildNumber > 0) "$baseVersion.$buildNumber" else baseVersion
         // The emulator tests in src/androidTest (see e2e/README.md). Only the separate test APK uses it.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

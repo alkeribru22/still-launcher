@@ -33,7 +33,13 @@ import com.focus.launcher.data.LaunchAnimation
 import com.focus.launcher.data.MAX_FAVORITES
 import com.focus.launcher.data.RingMode
 import com.focus.launcher.data.SHORTCUT_CAMERA
+import com.focus.launcher.data.SHORTCUT_NOTE
+import com.focus.launcher.data.SHORTCUT_APPS
 import com.focus.launcher.data.SHORTCUT_PHONE
+import com.focus.launcher.BuildConfig
+import com.focus.launcher.util.Perms
+import android.content.Intent
+import androidx.core.net.toUri
 import com.focus.launcher.data.Settings
 import com.focus.launcher.data.SplitSide
 import com.focus.launcher.data.TimeFormat
@@ -57,7 +63,7 @@ private fun update(transform: (Settings) -> Settings) = Graph.settings.update(tr
 
 // ---- Home screen -----------------------------------------------------------------------------
 
-private enum class HomeDialog { NONE, CLOCK, SPLIT_SIDE, RING, TAP, TIME_FORMAT, ALIGN, LEFT, RIGHT, CALENDAR, MUSIC_APP, NOTE_APP }
+private enum class HomeDialog { NONE, CLOCK, SPLIT_SIDE, RING, TAP, TIME_FORMAT, ALIGN, LEFT, CENTER, RIGHT, CALENDAR, MUSIC_APP, NOTE_APP }
 
 @Composable
 internal fun HomePage(settings: Settings, apps: List<AppEntry>, onBack: () -> Unit, go: (String) -> Unit) {
@@ -79,7 +85,27 @@ internal fun HomePage(settings: Settings, apps: List<AppEntry>, onBack: () -> Un
     // A Work profile exists, yet none of its calendars came through: the organisation says no.
     val workBlocked = remember(calendars) { CalendarRepository.hasWorkProfile(context) && calendars.none { it.work } }
 
-    Page("Home screen", onBack) {
+    Page("Customize", onBack) {
+        Section("App drawer")
+        ToggleRow("Swipe left for apps", settings.swipeDrawer, subtitle = "When off, tap All apps on Home instead.") { v -> update { it.copy(swipeDrawer = v) } }
+        ToggleRow("Show swipe hint", settings.drawerHint, subtitle = "Show instructions when no apps are pinned.") { v -> update { it.copy(drawerHint = v) } }
+        ToggleRow("Swipe up to search", settings.swipeUpSearch) { v -> update { it.copy(swipeUpSearch = v) } }
+        ToggleRow("Swipe off fast apps", settings.swipeUnpin, subtitle = "Hold a favorite, then slide sideways to unpin it. The app stays installed.") { v -> update { it.copy(swipeUnpin = v) } }
+        Section("Notifications")
+        ToggleRow("Hide notification bar", settings.hideStatusBar, subtitle = "Swipe down from the top edge to reveal the status bar.") { v -> update { it.copy(hideStatusBar = v) } }
+        ToggleRow("Swipe down for notifications", settings.swipeDownNotifications) { v -> update { it.copy(swipeDownNotifications = v) } }
+        Section("Still updates")
+        SettingRow("Check for updates", subtitle = "Installed: ${BuildConfig.VERSION_NAME}. Open GitHub to compare versions and download the latest APK.", onClick = {
+            if (!Perms.start(context, Intent(Intent.ACTION_VIEW, "https://github.com/alkeribru22/still-launcher#readme".toUri()))) {
+                android.widget.Toast.makeText(context, "Open GitHub in a browser to check for updates", android.widget.Toast.LENGTH_LONG).show()
+            }
+        })
+        SettingRow("Download latest APK", subtitle = "Open Still.apk from Downloads, then tap Update in Android.", onClick = {
+            val download = "https://raw.githubusercontent.com/alkeribru22/still-launcher/main/downloads/Still.apk"
+            if (!Perms.start(context, Intent(Intent.ACTION_VIEW, download.toUri()))) {
+                android.widget.Toast.makeText(context, "No browser available to download Still", android.widget.Toast.LENGTH_LONG).show()
+            }
+        })
         Section("Clock")
         SettingRow(
             "Style",
@@ -178,9 +204,11 @@ internal fun HomePage(settings: Settings, apps: List<AppEntry>, onBack: () -> Un
         SettingRow("Fast apps", subtitle = "Up to $MAX_FAVORITES apps, one tap from the home screen.", value = "$favoriteCount / $MAX_FAVORITES", onClick = { go(Routes.FAST_APPS) })
         SettingRow("Alignment", value = settings.homeAlign.label, onClick = { dialog = HomeDialog.ALIGN })
 
-        Section("Corner shortcuts")
+        Section("Bottom shortcuts")
         ToggleRow("Show shortcuts", settings.showShortcuts) { v -> update { it.copy(showShortcuts = v) } }
         SettingRow("Bottom left", value = shortcutLabel(settings.leftShortcut, apps), enabled = settings.showShortcuts, onClick = { dialog = HomeDialog.LEFT })
+        SettingRow("Bottom center", value = shortcutLabel(settings.centerShortcut, apps), enabled = settings.showShortcuts, onClick = { dialog = HomeDialog.CENTER })
+        SettingRow("Swap left and right", enabled = settings.showShortcuts, onClick = { update { it.copy(leftShortcut = it.rightShortcut, rightShortcut = it.leftShortcut) } })
         SettingRow("Bottom right", value = shortcutLabel(settings.rightShortcut, apps), enabled = settings.showShortcuts, onClick = { dialog = HomeDialog.RIGHT })
     }
 
@@ -221,14 +249,15 @@ internal fun HomePage(settings: Settings, apps: List<AppEntry>, onBack: () -> Un
             leading = listOf("None" to { update { it.copy(noteApp = "", noteLink = "") } }),
             onPick = { app -> update { it.copy(noteApp = app.key, noteLink = "") } },
         )
-        HomeDialog.LEFT, HomeDialog.RIGHT -> {
+        HomeDialog.LEFT, HomeDialog.CENTER, HomeDialog.RIGHT -> {
+            val center = dialog == HomeDialog.CENTER
             val left = dialog == HomeDialog.LEFT
-            val set: (String) -> Unit = { spec -> update { if (left) it.copy(leftShortcut = spec) else it.copy(rightShortcut = spec) } }
+            val set: (String) -> Unit = { spec -> update { if (center) it.copy(centerShortcut = spec) else if (left) it.copy(leftShortcut = spec) else it.copy(rightShortcut = spec) } }
             AppPickerDialog(
-                title = if (left) "Bottom left shortcut" else "Bottom right shortcut",
+                title = if (center) "Bottom center shortcut" else if (left) "Bottom left shortcut" else "Bottom right shortcut",
                 apps = apps.filter { it.key !in settings.hidden },
                 onDismiss = close,
-                leading = listOf("Phone" to { set(SHORTCUT_PHONE) }, "Camera" to { set(SHORTCUT_CAMERA) }),
+                leading = listOf("None" to { set("") }, "Note" to { set(SHORTCUT_NOTE) }, "All apps" to { set(SHORTCUT_APPS) }, "Phone" to { set(SHORTCUT_PHONE) }, "Camera" to { set(SHORTCUT_CAMERA) }),
                 onPick = { set(it.key) },
             )
         }

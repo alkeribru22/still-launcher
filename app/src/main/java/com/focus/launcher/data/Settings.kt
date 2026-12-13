@@ -30,6 +30,8 @@ enum class TimeFormat(val label: String) { SYSTEM("Follow system"), H24("24-hour
 const val MAX_FAVORITES = 5
 
 /** Corner shortcuts that resolve to whatever the phone's default dialer / camera is. */
+const val SHORTCUT_NOTE = "auto:note"
+const val SHORTCUT_APPS = "auto:apps"
 const val SHORTCUT_PHONE = "auto:phone"
 const val SHORTCUT_CAMERA = "auto:camera"
 
@@ -94,6 +96,10 @@ data class Settings(
     val homeAlign: HomeAlign = HomeAlign.CENTER,
     val favorites: List<String> = emptyList(),
     val showShortcuts: Boolean = true,
+    val centerShortcut: String = "",
+    val swipeDrawer: Boolean = true,
+    val drawerHint: Boolean = true,
+    val swipeUnpin: Boolean = false,
     val leftShortcut: String = SHORTCUT_PHONE,
     val rightShortcut: String = SHORTCUT_CAMERA,
 
@@ -174,6 +180,10 @@ data class Settings(
         put("homeAlign", homeAlign.name)
         put("favorites", JSONArray(favorites))
         put("showShortcuts", showShortcuts)
+        put("centerShortcut", centerShortcut)
+        put("swipeDrawer", swipeDrawer)
+        put("drawerHint", drawerHint)
+        put("swipeUnpin", swipeUnpin)
         put("leftShortcut", leftShortcut)
         put("rightShortcut", rightShortcut)
 
@@ -255,6 +265,10 @@ data class Settings(
                 homeAlign = enumOr(o.optString("homeAlign"), d.homeAlign),
                 favorites = o.optJSONArray("favorites").strings().take(MAX_FAVORITES),
                 showShortcuts = o.optBoolean("showShortcuts", d.showShortcuts),
+                centerShortcut = o.optString("centerShortcut", d.centerShortcut),
+                swipeDrawer = o.optBoolean("swipeDrawer", d.swipeDrawer),
+                drawerHint = o.optBoolean("drawerHint", d.drawerHint),
+                swipeUnpin = o.optBoolean("swipeUnpin", d.swipeUnpin),
                 leftShortcut = o.optString("leftShortcut", d.leftShortcut),
                 rightShortcut = o.optString("rightShortcut", d.rightShortcut),
 
@@ -333,3 +347,7 @@ fun Settings.withSplitSide(side: SplitSide): Settings =
 
 /** Whether the black theme is the one to draw, given whether the phone is in dark mode right now. */
 fun Settings.darkFor(systemDark: Boolean): Boolean = if (themeFollowsSystem) systemDark else dark
+
+/** Keep a tap target even when the drawer gesture and bottom shortcuts are both disabled. */
+fun Settings.needsDrawerButton(): Boolean = !swipeDrawer &&
+    (!showShortcuts || SHORTCUT_APPS !in listOf(leftShortcut, centerShortcut, rightShortcut))

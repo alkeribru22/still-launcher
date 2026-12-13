@@ -80,6 +80,9 @@ import com.focus.launcher.data.ClockStyle
 import com.focus.launcher.data.DayUsage
 import com.focus.launcher.data.FontChoice
 import com.focus.launcher.data.SHORTCUT_CAMERA
+import com.focus.launcher.data.SHORTCUT_NOTE
+import com.focus.launcher.data.needsDrawerButton
+import com.focus.launcher.data.SHORTCUT_APPS
 import com.focus.launcher.data.SHORTCUT_PHONE
 import com.focus.launcher.data.Settings
 import com.focus.launcher.data.SplitSide
@@ -178,12 +181,13 @@ fun HomeScreen(
     val rowTops = remember { mutableStateMapOf<String, Float>() }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var dragStartTop by remember { mutableFloatStateOf(0f) }
+    var slide by remember { mutableFloatStateOf(0f) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var choosingClockTap by remember { mutableStateOf(false) }
     val tip by Graph.state.tip.collectAsStateWithLifecycle()
     // A tip about something that is not on the screen teaches nothing: pass over it.
-    LaunchedEffect(tip, settings.showMusic, settings.showNote, settings.showShortcuts, settings.favorites.size, settings.showScreenTime) {
-        val absent = (tip == Tip.SECTION_APPS && !settings.showMusic && !settings.showNote) || (tip == Tip.CORNERS && !settings.showShortcuts) ||
+    LaunchedEffect(tip, settings.swipeDrawer, settings.drawerHint, settings.showMusic, settings.showNote, settings.showShortcuts, settings.favorites.size, settings.showScreenTime) {
+        val absent = (tip == Tip.SWIPE_LEFT && (!settings.swipeDrawer || !settings.drawerHint)) || (tip == Tip.SECTION_APPS && !settings.showMusic && !settings.showNote) || (tip == Tip.CORNERS && !settings.showShortcuts) ||
             (tip == Tip.FAST_APPS && settings.favorites.size < 2) || (tip == Tip.SCREEN_TIME && !settings.showScreenTime)
         if (absent) Graph.state.nextTip()
     }
@@ -304,7 +308,7 @@ fun HomeScreen(
             val sectionCount = listOf(settings.showCalendar && !sideCalendar, musicVisible, settings.showNote).count { it }
             val lines = if (sectionCount > 0) (sectionCount + 1) * 1f else 0f
             val shortcuts = if (settings.showShortcuts) 28f + 20f * textScale else 20f
-            val rows = rowCount * (fit.textSp * 1.2f * textScale + fit.padDp * 2)
+            val rows = (if (settings.needsDrawerButton()) 48f else 0f) + rowCount * (fit.textSp * 1.2f * textScale + fit.padDp * 2)
             val screenTime = if (screenTimeBelow) 25f + 64f * textScale else 0f // gap, title, total, share of the day
             return clock + screenTime + noticeLines + calendar + musicHeight + note + lines + rows + shortcuts + 6f + 36f // 36 = air
         }
@@ -446,8 +450,11 @@ fun HomeScreen(
             Spacer(Modifier.weight(if (anySection) 0.9f else 0.6f))
 
             // Fast apps
+            if (settings.needsDrawerButton()) {
+                T("All apps", Modifier.fillMaxWidth().clickable { onOpenDrawer(false) }.padding(12.dp), size = 16.sp, align = settings.homeAlign.text())
+            }
             if (favorites.isEmpty()) {
-                T(
+                if (settings.drawerHint && settings.swipeDrawer) T(
                     "Swipe left for your apps.\nLong-press one to pin it here.",
                     Modifier.fillMaxWidth().clickable { onOpenDrawer(false) }.padding(horizontal = 12.dp, vertical = 8.dp),
                     size = 15.sp, color = c.dim, align = settings.homeAlign.text(), lineHeight = 23.sp,
@@ -463,19 +470,21 @@ fun HomeScreen(
                             // Read while drawing: a drag recomposes nothing.
                             .graphicsLayer {
                                 if (lifted) {
+                                    translationX = slide
                                     translationY = dragStartTop + dragOffset - (rowTops[app.key] ?: dragStartTop)
                                     alpha = 0.85f
                                 }
                             }
                             // Hold an app: lift it and drag it into place, like on any home screen.
                             // Let go without moving and the app's menu opens instead.
-                            .pointerInput(app.key) {
+                            .pointerInput(app.key, settings.swipeUnpin) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     dragStartTop = rowTops[app.key] ?: 0f
                                     dragOffset = 0f
+                                    slide = 0f
                                     draggingKey = app.key
                                     homeDragging.value = true
                                     var moved = 0f
@@ -483,6 +492,17 @@ fun HomeScreen(
                                         while (true) {
                                             val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == held.id } ?: break
                                             val released = !change.pressed
+                                            if (settings.swipeUnpin) slide += change.positionChange().x
+                                            moved = maxOf(moved, kotlin.math.abs(slide))
+                                            if (kotlin.math.abs(slide) > maxOf(viewConfiguration.touchSlop, kotlin.math.abs(dragOffset))) {
+                                                change.consume()
+                                                if (!released) continue
+                                                if (kotlin.math.abs(slide) >= 80.dp.toPx()) {
+                                                    Graph.settings.update { it.copy(favorites = it.favorites - app.key) }
+                                                    Toast.makeText(context, "Unpinned ${app.label}", Toast.LENGTH_SHORT).show()
+                                                }
+                                                break
+                                            }
                                             dragOffset += change.positionChange().y
                                             moved = maxOf(moved, kotlin.math.abs(dragOffset))
                                             change.consume()
@@ -534,20 +554,35 @@ fun HomeScreen(
             // Corner shortcuts
             if (settings.showShortcuts) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    for (left in listOf(true, false)) {
-                        val spec = if (left) settings.leftShortcut else settings.rightShortcut
+                    for ((index, spec) in listOf(settings.leftShortcut, settings.centerShortcut, settings.rightShortcut).withIndex()) {
+                        val left = index == 0
+                        if (spec.isEmpty()) {
+                            Spacer(Modifier.weight(1f))
+                            continue
+                        }
                         T(
                             shortcutLabel(spec, apps),
-                            Modifier
+                            Modifier.weight(1f)
                                 .tipTarget(tip == Tip.CORNERS, c.fg)
                                 .press(onLongClick = {
                                     Graph.state.did(Tip.CORNERS)
                                     // The same menu as any app's, with the change on top (issue 31). Only
                                     // when no app stands behind the corner does the list come straight up.
-                                    shortcutApp(context, spec, apps)?.let { onCornerMenu(it, left) } ?: run { editingShortcut = left }
-                                }) { launchShortcut(context, spec, apps, onLaunch) }
+                                    if (index == 1) onOpenSettings("home") else shortcutApp(context, spec, apps)?.let { onCornerMenu(it, left) } ?: run { editingShortcut = left }
+                                }) {
+                                    when (spec) {
+                                        SHORTCUT_NOTE -> editingNote = true
+                                        SHORTCUT_APPS -> onOpenDrawer(false)
+                                        else -> launchShortcut(context, spec, apps, onLaunch)
+                                    }
+                                }
                                 .padding(vertical = 14.dp, horizontal = 12.dp),
                             size = 15.sp, color = c.dim, maxLines = 1,
+                            align = when (index) {
+                                0 -> androidx.compose.ui.text.style.TextAlign.Start
+                                1 -> androidx.compose.ui.text.style.TextAlign.Center
+                                else -> androidx.compose.ui.text.style.TextAlign.End
+                            },
                         )
                     }
                 }
@@ -641,6 +676,9 @@ internal fun ShortcutPicker(left: Boolean, apps: List<AppEntry>, onDismiss: () -
         apps = apps,
         onDismiss = onDismiss,
         leading = listOf(
+            "None" to { setShortcut(left, "") },
+            "Note" to { setShortcut(left, SHORTCUT_NOTE) },
+            "All apps" to { setShortcut(left, SHORTCUT_APPS) },
             "Phone" to { setShortcut(left, SHORTCUT_PHONE) },
             "Camera" to { setShortcut(left, SHORTCUT_CAMERA) },
         ),
@@ -710,6 +748,9 @@ private fun setShortcut(left: Boolean, spec: String) {
 }
 
 fun shortcutLabel(spec: String, apps: List<AppEntry>): String = when (spec) {
+    "" -> "None"
+    SHORTCUT_NOTE -> "Note"
+    SHORTCUT_APPS -> "All apps"
     SHORTCUT_PHONE -> "Phone"
     SHORTCUT_CAMERA -> "Camera"
     else -> apps.firstOrNull { it.key == spec }?.label ?: "Not set"

@@ -194,7 +194,7 @@ private fun Launcher(settings: Settings, homePresses: Flow<Unit>) {
             }
         },
         beyondViewportPageCount = 1,
-        userScrollEnabled = !homeDragging.value,
+        userScrollEnabled = !homeDragging.value && (settings.swipeDrawer || pager.settledPage == 1),
         key = { it },
     ) { page ->
         // The page being left fades and sinks back a touch while the other one arrives. Done in
